@@ -32,6 +32,10 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="case/new" options={{ title: 'New claim case', presentation: 'modal' }} />
         <Stack.Screen name="case/[id]" options={{ title: 'Case' }} />
+        <Stack.Screen name="case/edit/[id]" options={{ title: 'Edit case', presentation: 'modal' }} />
+        <Stack.Screen name="case/letter" options={{ title: 'Letter' }} />
+        <Stack.Screen name="ledger" options={{ title: 'Recovery ledger' }} />
+        <Stack.Screen name="team" options={{ title: 'Team' }} />
       </Stack.Protected>
 
       <Stack.Protected guard={signedIn && !hasOrg}>

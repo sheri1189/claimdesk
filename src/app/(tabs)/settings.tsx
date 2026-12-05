@@ -1,7 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, Text, View } from 'react-native';
-import { Avatar, Button, Card, Field, Header, Row, Screen, SectionHeader } from '../../components/ui';
+import { Avatar, Button, Card, Field, Header, Row, Screen, SectionHeader, ToggleRow } from '../../components/ui';
+import { listCases } from '../../lib/cases';
+import { ensurePermission, remindersEnabled, setRemindersEnabled, syncReminders } from '../../lib/reminders';
 import { useAuth } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
 import { RULES_VERSION } from '../../rules';
@@ -19,6 +22,25 @@ export default function SettingsScreen() {
   const [fullName, setFullName] = useState(profile?.full_name ?? '');
   const [sdr, setSdr] = useState(organization?.sdr_rate ? String(organization.sdr_rate) : '');
   const [saving, setSaving] = useState(false);
+  const [reminders, setReminders] = useState(true);
+  const router = useRouter();
+
+  useEffect(() => {
+    remindersEnabled().then(setReminders);
+  }, []);
+
+  async function toggleReminders(on: boolean) {
+    if (on && !(await ensurePermission())) {
+      return Alert.alert('Notifications are off', 'Allow notifications for ClaimDesk in your phone settings to get deadline reminders.');
+    }
+    setReminders(on);
+    await setRemindersEnabled(on);
+    if (on && organization) {
+      try {
+        await syncReminders(await listCases(organization.id));
+      } catch {}
+    }
+  }
 
   useEffect(() => {
     setFullName(profile?.full_name ?? '');
@@ -88,6 +110,15 @@ export default function SettingsScreen() {
         <Row icon="business-outline" label="Company" value={organization?.name ?? '—'} />
         <Row icon="flag-outline" label="Country" value={organization?.country ?? '—'} />
         <Row icon="cash-outline" label="Currency" value={organization?.base_currency ?? '—'} last />
+      </Card>
+
+      <SectionHeader title="Workflow" />
+      <Card style={{ paddingVertical: space.sm }}>
+        <Pressable onPress={() => router.push('/team')}><Row icon="people-outline" label="Team & invites" value={<Ionicons name="chevron-forward" size={18} color={c.faint} />} /></Pressable>
+        <Pressable onPress={() => router.push('/ledger')}><Row icon="wallet-outline" label="Recovery ledger" value={<Ionicons name="chevron-forward" size={18} color={c.faint} />} last /></Pressable>
+      </Card>
+      <Card>
+        <ToggleRow icon="notifications-outline" label="Deadline reminders" hint="9:00 reminders before notice deadlines, time bars and follow-ups. Stored on this phone." value={reminders} onChange={toggleReminders} />
       </Card>
 
       <SectionHeader title="Profile & defaults" />

@@ -88,7 +88,7 @@ export function Legend({ data, showPct = true, format }: { data: Slice[]; showPc
 }
 
 // ------------------------------------------------------------------ Vertical bar chart
-export function BarChart({ data, height = 150 }: { data: Slice[]; height?: number }) {
+export function BarChart({ data, height = 150, format }: { data: Slice[]; height?: number; format?: (v: number) => string }) {
   const { c } = useTheme();
   const max = Math.max(1, ...data.map((d) => d.value));
   return (
@@ -98,7 +98,7 @@ export function BarChart({ data, height = 150 }: { data: Slice[]; height?: numbe
           const h = d.value === 0 ? 4 : Math.max(8, (d.value / max) * (height - 22));
           return (
             <View key={d.label} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end' }}>
-              <Text style={{ fontSize: 12, fontWeight: '800', color: d.value ? c.text : c.faint, marginBottom: 4 }}>{d.value}</Text>
+              <Text style={{ fontSize: 12, fontWeight: '800', color: d.value ? c.text : c.faint, marginBottom: 4 }} numberOfLines={1}>{format ? format(d.value) : d.value}</Text>
               <View style={{ width: '72%', height: h, borderRadius: 8, backgroundColor: d.value ? d.color : c.border }} />
             </View>
           );

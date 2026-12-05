@@ -148,6 +148,14 @@ export default function CasesScreen() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
                     <Badge text={sm.label} color={sm.color} soft={sm.soft} icon={sm.icon as 'radio-button-on'} />
                     <DeadlinePill days={days} closed={closed} />
+                    {!closed && item.next_follow_up ? (
+                      <Badge
+                        text={item.next_follow_up <= today ? 'Follow-up due' : `Follow-up ${formatDate(item.next_follow_up)}`}
+                        color={item.next_follow_up <= today ? c.warning : c.muted}
+                        soft={item.next_follow_up <= today ? c.warningSoft : c.cardAlt}
+                        icon="alarm-outline"
+                      />
+                    ) : null}
                     {item.claimed_amount ? <Text style={{ marginLeft: 'auto', color: c.text, fontWeight: '800' }}>{money(item.claimed_amount, item.currency || cur)}</Text> : null}
                   </View>
 

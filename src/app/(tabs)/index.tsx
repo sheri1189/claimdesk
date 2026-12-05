@@ -1,12 +1,14 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
-import { RefreshControl, Text, View } from 'react-native';
+import { useEffect, useMemo } from 'react';
+import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { AreaChart, BarChart, DonutChart, HBarChart, Legend, RingGauge } from '../../components/charts';
 import { Avatar, Button, Card, DeadlinePill, EmptyState, ErrorBox, IconTile, Screen, SectionHeader } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { MODE_ICON, MODE_LABEL, modeColor, money } from '../../lib/meta';
+import { CLOSED_STATUSES } from '../../lib/meta';
+import { syncReminders } from '../../lib/reminders';
 import { buildStats } from '../../lib/stats';
 import { useCases } from '../../lib/useCases';
 import { daysBetween, formatDate, todayISO } from '../../rules';
@@ -26,6 +28,15 @@ export default function Overview() {
   const cur = organization?.base_currency ?? 'GBP';
   const s = useMemo(() => buildStats(cases, today, c), [cases, today, c]);
   const first = profile?.full_name?.split(' ')[0] || 'there';
+  const followUps = useMemo(
+    () => cases.filter((x) => !CLOSED_STATUSES.has(x.status) && x.next_follow_up && x.next_follow_up <= today).sort((a, b) => a.next_follow_up!.localeCompare(b.next_follow_up!)),
+    [cases, today],
+  );
+
+  // Keep local deadline reminders in step with the latest cases
+  useEffect(() => {
+    if (!loading) syncReminders(cases);
+  }, [cases, loading]);
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={refreshing} onRefresh={reload} tintColor={c.primary} />}>
@@ -62,6 +73,41 @@ export default function Overview() {
           <HeroStat icon="folder-outline" label="Total cases" value={String(s.total)} />
         </View>
       </LinearGradient>
+
+      {/* Quick links */}
+      <View style={{ flexDirection: 'row', gap: 10, marginBottom: space.md }}>
+        {[
+          { icon: 'add-circle-outline' as const, label: 'New case', go: () => router.push('/case/new') },
+          { icon: 'wallet-outline' as const, label: 'Ledger', go: () => router.push('/ledger') },
+          { icon: 'people-outline' as const, label: 'Team', go: () => router.push('/team') },
+        ].map((q) => (
+          <Pressable key={q.label} onPress={q.go} style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 14, borderRadius: radius.lg, backgroundColor: c.card, borderWidth: 1, borderColor: c.border }}>
+            <Ionicons name={q.icon} size={22} color={c.primary} />
+            <Text style={{ color: c.text, fontWeight: '700', fontSize: 12.5 }}>{q.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {followUps.length ? (
+        <>
+          <SectionHeader title={`Follow-ups due (${followUps.length})`} />
+          <Card style={{ paddingVertical: space.sm }}>
+            {followUps.slice(0, 5).map((x, i) => {
+              const d = daysBetween(today, x.next_follow_up!);
+              return (
+                <Pressable key={x.id} onPress={() => router.push({ pathname: '/case/[id]', params: { id: x.id } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
+                  <IconTile icon="alarm-outline" color={c.warning} soft={c.warningSoft} size={36} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: c.text, fontWeight: '700' }} numberOfLines={1}>{x.title}</Text>
+                    <Text style={{ color: c.muted, fontSize: 12 }}>{x.reference} · {x.carrier_name || 'carrier'}</Text>
+                  </View>
+                  <Text style={{ color: d < 0 ? c.danger : c.warning, fontWeight: '800', fontSize: 12.5 }}>{d < 0 ? `${-d}d late` : 'Today'}</Text>
+                </Pressable>
+              );
+            })}
+          </Card>
+        </>
+      ) : null}
 
       {!loading && cases.length === 0 ? (
         <Card>

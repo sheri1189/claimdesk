@@ -128,3 +128,26 @@ export function ClaimInputs({
     </>
   );
 }
+
+/** Fill the rules form from a saved case (used by the edit screen). */
+export function caseToForm(c: {
+  convention: Convention; claim_type: ClaimType; delivery_date: string | null; expected_delivery_date: string | null;
+  takeover_date: string | null; aware_date: string | null; event_date: string | null; apparent: boolean | null;
+  wilful_misconduct: boolean; weight_kg: number | null; packages: number | null; cargo_value: number | null;
+}): ClaimFormState {
+  const s = (n: number | null) => (n == null ? '' : String(n));
+  return {
+    convention: c.convention,
+    claimType: c.claim_type,
+    deliveryDate: c.delivery_date ?? '',
+    expectedDeliveryDate: c.expected_delivery_date ?? '',
+    takeoverDate: c.takeover_date ?? '',
+    awareDate: c.aware_date ?? '',
+    eventDate: c.event_date ?? '',
+    apparent: !!c.apparent,
+    wilfulMisconduct: c.wilful_misconduct,
+    weightKg: s(c.weight_kg),
+    packages: s(c.packages),
+    cargoValue: s(c.cargo_value),
+  };
+}

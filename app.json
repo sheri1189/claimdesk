@@ -32,7 +32,8 @@
           "photosPermission": "ClaimDesk needs access to your photos to attach claim evidence.",
           "cameraPermission": "ClaimDesk needs the camera to take photo evidence of damaged cargo."
         }
-      ]
+      ],
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": false

@@ -63,9 +63,12 @@ export interface ClaimCase {
   limit_sdr: number | null;
   limit_amount: number | null;
   notes: string | null;
+  next_follow_up: string | null;
+  checklist: Record<string, boolean>;
   created_by: string | null;
   created_at: string;
   updated_at: string;
 }
 
-export type NewCase = Omit<ClaimCase, 'id' | 'created_at' | 'updated_at'>;
+export type NewCase = Omit<ClaimCase, 'id' | 'created_at' | 'updated_at' | 'next_follow_up' | 'checklist'> &
+  Partial<Pick<ClaimCase, 'next_follow_up' | 'checklist'>>;

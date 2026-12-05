@@ -34,6 +34,7 @@ Stack: Expo SDK 58, React Native 0.88, Expo Router, TypeScript and Supabase (`@s
 2. In the project, open **SQL Editor → New query**. Run **two** files, in this order:
    - `supabase/schema.sql`: tables, RLS, triggers and functions.
    - `supabase/002_evidence.sql`: the photo evidence table, plus a private storage bucket `case-evidence` and its policies.
+   - `supabase/003_workflow.sql`: activity timeline, letters, the payments ledger, follow-ups, the evidence checklist and team invites. It is safe to run more than once.
 
    For each file:
    - Paste the whole of `supabase/schema.sql` and click **Run**. You should see "Success".
@@ -109,3 +110,20 @@ The app does not deduct public holidays for CMR (it warns the user). BIFA terms 
 ## 7. Next (web)
 
 The Next.js app will use the **same Supabase project**. Point it at the same URL and anon key, and copy or move `src/rules/` into a shared package.
+
+## Milestone 2 – Case management
+- Photos can be added while creating a case. The case is saved first, then the photos upload; if a photo fails, the case is kept.
+- Edit a case (pencil icon). Saving recalculates the deadlines and limits.
+- Activity timeline: status changes, photos, letters and payments are logged automatically, and you can add notes.
+- Evidence checklist per regime and claim type, with progress.
+- Local deadline reminders at 9:00 for notice deadlines, time bars and follow-ups. They can be turned off in Settings.
+
+## Milestone 3 – Claim workflow
+- Letter drafts: notice of claim, formal claim, follow-up and time-bar extension. You can edit them, copy them, share them, export them as PDF and save them to the case.
+- Follow-up dates (+3, +7 or +14 days, or a custom date). They show on the Overview and the case list.
+- Recovery ledger: record payments per case; the recovered amount updates automatically. There is also a ledger screen for the whole workspace.
+- Team: invite people by email as Member or Admin, cancel invites and remove members. An invited user signs up with that email and taps **Join** on the welcome screen.
+
+Notes:
+- Letters are drafts, not legal advice. Always check them before sending.
+- Reminders are local notifications. They work in Expo Go and in builds; push notifications from a server are not included.

@@ -72,6 +72,36 @@ export async function createCase(input: Omit<NewCase, 'notice_deadline' | 'time_
   return data as ClaimCase;
 }
 
+export type CaseFields = Omit<NewCase, 'notice_deadline' | 'time_bar_date' | 'limit_sdr' | 'limit_amount'>;
+
+/** Update editable fields and recompute deadlines/limits with the rules engine. */
+export async function updateCase(id: string, input: Omit<CaseFields, 'organization_id' | 'created_by' | 'status' | 'recovered_amount'>, sdrRate: number | null) {
+  const result = calculateClaim(caseToInput(input, sdrRate));
+  if (result.errors.length) throw new Error(result.errors.join('\n'));
+  const row = {
+    ...input,
+    reference: input.reference.trim(),
+    title: input.title.trim(),
+    customer_name: nz(input.customer_name),
+    carrier_name: nz(input.carrier_name),
+    transport_doc: nz(input.transport_doc),
+    notes: nz(input.notes),
+    ...derivedColumns(result),
+  };
+  const { error } = await supabase.from('cases').update(row).eq('id', id);
+  if (error) throw error;
+}
+
+export async function setFollowUp(id: string, date: string | null) {
+  const { error } = await supabase.from('cases').update({ next_follow_up: date }).eq('id', id);
+  if (error) throw error;
+}
+
+export async function setChecklist(id: string, checklist: Record<string, boolean>) {
+  const { error } = await supabase.from('cases').update({ checklist }).eq('id', id);
+  if (error) throw error;
+}
+
 export async function updateCaseStatus(id: string, status: CaseStatus) {
   const { error } = await supabase.from('cases').update({ status }).eq('id', id);
   if (error) throw error;

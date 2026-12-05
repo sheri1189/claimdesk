@@ -1,14 +1,18 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { parseNum } from '../../components/ClaimInputs';
-import { RingGauge } from '../../components/charts';
+import { Checklist } from '../../components/case/Checklist';
+import { FollowUp } from '../../components/case/FollowUp';
+import { Letters } from '../../components/case/Letters';
+import { Payments } from '../../components/case/Payments';
+import { Timeline } from '../../components/case/Timeline';
 import { ResultView } from '../../components/ResultView';
-import { Badge, Button, Card, EmptyState, ErrorBox, Field, IconButton, Loading, Row, Screen, SectionHeader, tap } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, ErrorBox, IconButton, Notice, Loading, Row, Screen, SectionHeader, tap } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
-import { caseToInput, deleteCase, getCase, updateCaseAmounts, updateCaseStatus } from '../../lib/cases';
+import { caseToInput, deleteCase, getCase, updateCaseStatus } from '../../lib/cases';
+import { listActivity, listLetters, listPayments, type Activity, type Letter, type Payment } from '../../lib/workflow';
 import { deleteEvidence, listEvidence, pickPhoto, uploadEvidence, type Evidence } from '../../lib/evidence';
 import { MODE_ICON, MODE_LABEL, modeColor, money, statusMeta, STATUS_ORDER } from '../../lib/meta';
 import type { CaseStatus, ClaimCase } from '../../lib/types';
@@ -24,9 +28,10 @@ export default function CaseDetail() {
   const [item, setItem] = useState<ClaimCase | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [claimed, setClaimed] = useState('');
-  const [recovered, setRecovered] = useState('');
-  const [savingAmounts, setSavingAmounts] = useState(false);
+  const [activity, setActivity] = useState<Activity[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [letters, setLetters] = useState<Letter[]>([]);
+  const [workflowMissing, setWorkflowMissing] = useState(false);
   const [evidence, setEvidence] = useState<Evidence[]>([]);
   const [uploading, setUploading] = useState(false);
   const [viewer, setViewer] = useState<Evidence | null>(null);
@@ -37,8 +42,6 @@ export default function CaseDetail() {
     try {
       const x = await getCase(id);
       setItem(x);
-      setClaimed(x?.claimed_amount != null ? String(x.claimed_amount) : '');
-      setRecovered(x?.recovered_amount != null ? String(x.recovered_amount) : '');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load case');
     } finally {
@@ -56,10 +59,34 @@ export default function CaseDetail() {
     }
   }, [id]);
 
+  const loadWorkflow = useCallback(async () => {
+    if (!id) return;
+    try {
+      const [a, p, l] = await Promise.all([listActivity(id), listPayments(id), listLetters(id)]);
+      setActivity(a);
+      setPayments(p);
+      setLetters(l);
+      setWorkflowMissing(false);
+    } catch {
+      setWorkflowMissing(true);
+    }
+  }, [id]);
+
+  /** Case row + timeline change together (triggers write activity). */
+  const reloadAll = useCallback(async () => {
+    await Promise.all([load(), loadWorkflow()]);
+  }, [load, loadWorkflow]);
+
   useEffect(() => {
-    load();
     loadEvidence();
-  }, [load, loadEvidence]);
+  }, [loadEvidence]);
+
+  // Reload when coming back from edit / letter screens
+  useFocusEffect(
+    useCallback(() => {
+      reloadAll();
+    }, [reloadAll]),
+  );
 
   const result = useMemo(() => (item ? calculateClaim(caseToInput(item, organization?.sdr_rate ?? null)) : null), [item, organization?.sdr_rate]);
 
@@ -69,22 +96,10 @@ export default function CaseDetail() {
     setItem({ ...item, status: s });
     try {
       await updateCaseStatus(item.id, s);
+      loadWorkflow();
     } catch (e) {
       setItem({ ...item, status: prev });
       Alert.alert('Could not update', e instanceof Error ? e.message : '');
-    }
-  }
-
-  async function saveAmounts() {
-    if (!item) return;
-    setSavingAmounts(true);
-    try {
-      await updateCaseAmounts(item.id, parseNum(claimed) ?? null, parseNum(recovered) ?? null);
-      await load();
-    } catch (e) {
-      Alert.alert('Could not save', e instanceof Error ? e.message : '');
-    } finally {
-      setSavingAmounts(false);
     }
   }
 
@@ -96,6 +111,7 @@ export default function CaseDetail() {
       setUploading(true);
       await uploadEvidence({ organizationId: organization.id, caseId: item.id, userId: session.user.id, asset });
       await loadEvidence();
+      loadWorkflow();
     } catch (e) {
       Alert.alert('Photo not added', e instanceof Error ? e.message : 'Unknown error');
     } finally {
@@ -153,12 +169,17 @@ export default function CaseDetail() {
   const conv = CONVENTIONS[item.convention];
   const sm = statusMeta(item.status, c);
   const mc = modeColor(item.convention, c);
-  const recRate = item.claimed_amount ? Math.min(1, (item.recovered_amount ?? 0) / item.claimed_amount) : 0;
   const thumb = (width - space.lg * 2 - space.lg * 2 - 16) / 3;
 
   return (
     <Screen edges={['bottom']}>
-      <Stack.Screen options={{ title: item.reference }} />
+      <Stack.Screen
+        options={{
+          title: item.reference,
+          headerRight: () => <IconButton icon="create-outline" onPress={() => router.push({ pathname: '/case/edit/[id]', params: { id: item.id } })} />,
+        }}
+      />
+      {workflowMissing ? <Notice tone="warning">Timeline, letters and payments need supabase/003_workflow.sql. Run it in the Supabase SQL Editor.</Notice> : null}
 
       {/* Header card */}
       <Card>
@@ -233,22 +254,23 @@ export default function CaseDetail() {
       <SectionHeader title="Deadlines & limit" />
       <ResultView result={result} currency={item.currency} />
 
-      {/* Recovery */}
+      {/* Follow-up */}
+      <SectionHeader title="Follow-up" />
+      <FollowUp caseId={item.id} value={item.next_follow_up} onChange={reloadAll} />
+
+      {/* Evidence checklist */}
+      <SectionHeader title="Evidence checklist" />
+      <Checklist item={item} />
+
+      {/* Letters */}
+      <SectionHeader title="Letters" />
+      <Letters caseId={item.id} letters={letters} />
+
+      {/* Recovery ledger */}
       <SectionHeader title="Recovery" />
-      <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, marginBottom: space.lg }}>
-          <RingGauge value={recRate} color={c.success} label="RECOVERED" />
-          <View style={{ flex: 1, gap: 6 }}>
-            <Text style={{ color: c.muted, fontSize: 12.5 }}>Claimed</Text>
-            <Text style={{ color: c.text, fontSize: 20, fontWeight: '800' }}>{money(item.claimed_amount, item.currency)}</Text>
-            <Text style={{ color: c.muted, fontSize: 12.5 }}>Recovered</Text>
-            <Text style={{ color: c.success, fontSize: 20, fontWeight: '800' }}>{money(item.recovered_amount ?? 0, item.currency)}</Text>
-          </View>
-        </View>
-        <Field label="Amount claimed" icon="cash-outline" suffix={item.currency} value={claimed} onChangeText={setClaimed} keyboardType="decimal-pad" placeholder="e.g. 6,200" />
-        <Field label="Amount recovered" icon="trending-up" suffix={item.currency} value={recovered} onChangeText={setRecovered} keyboardType="decimal-pad" placeholder="e.g. 4,900" />
-        <Button title="Save amounts" icon="save-outline" variant="secondary" onPress={saveAmounts} loading={savingAmounts} />
-      </Card>
+      {organization && session ? (
+        <Payments item={item} payments={payments} organizationId={organization.id} userId={session.user.id} onChange={reloadAll} />
+      ) : null}
 
       {/* Shipment */}
       <SectionHeader title="Shipment details" />
@@ -278,7 +300,13 @@ export default function CaseDetail() {
         </Card>
       ) : null}
 
-      <Button title="Delete case" variant="danger" icon="trash-outline" onPress={confirmDelete} style={{ marginTop: space.lg }} />
+      <SectionHeader title="Activity" />
+      {organization && session ? (
+        <Timeline items={activity} caseId={item.id} organizationId={organization.id} userId={session.user.id} onChange={loadWorkflow} />
+      ) : null}
+
+      <Button title="Edit case" variant="outline" icon="create-outline" onPress={() => router.push({ pathname: '/case/edit/[id]', params: { id: item.id } })} style={{ marginTop: space.lg }} />
+      <Button title="Delete case" variant="danger" icon="trash-outline" onPress={confirmDelete} style={{ marginTop: space.sm }} />
 
       {/* Full-screen photo viewer */}
       <Modal visible={!!viewer} transparent animationType="fade" onRequestClose={() => setViewer(null)}>
