@@ -1,5 +1,6 @@
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import type { IntakeResult } from '../../lib/intake';
 import { Alert } from 'react-native';
 import { CaseForm } from '../../components/CaseForm';
 import { useAuth } from '../../lib/auth';
@@ -13,8 +14,19 @@ export default function NewCase() {
   const currency = organization?.base_currency ?? 'GBP';
   const sdrRate = organization?.sdr_rate ?? null;
 
+  const { prefill } = useLocalSearchParams<{ prefill?: string }>();
+  const pre = useMemo<IntakeResult | null>(() => {
+    if (!prefill) return null;
+    try {
+      return JSON.parse(prefill) as IntakeResult;
+    } catch {
+      return null;
+    }
+  }, [prefill]);
+
   return (
     <CaseForm
+      prefill={pre}
       currency={currency}
       sdrRate={sdrRate}
       submitLabel="Create case"

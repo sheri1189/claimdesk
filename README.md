@@ -124,6 +124,20 @@ The Next.js app will use the **same Supabase project**. Point it at the same URL
 - Recovery ledger: record payments per case; the recovered amount updates automatically. There is also a ledger screen for the whole workspace.
 - Team: invite people by email as Member or Admin, cancel invites and remove members. An invited user signs up with that email and taps **Join** on the welcome screen.
 
+## Milestone 4 – Intake and claim pack
+- **Create from email** (Overview → From email): paste a damage report; the form is pre-filled for you to check. It works offline with simple matching. If you deploy `supabase/functions/claim-intake` (see `docs/RELEASE.md`) it uses AI instead. Fields that are not in the text stay empty.
+- **Claim pack (PDF)** on every case: shipment, deadlines and limit, document checklist, photos, letters and timeline in one file to send to the carrier or insurer.
+
+## Milestone 5 – Chasing and reporting
+- **Suggested next step** on each case (notice, formal claim, chaser, time-bar extension) with a one-tap letter draft and reminder. A practical rhythm, not a legal rule.
+- **Carrier scorecard**: recovery rate, rejections and average days to recover per carrier, from your own cases.
+- **Export cases (CSV)** from Settings.
+
+## Milestone 6 – Hardening and release
+- Delete case is shown only to owners and admins (the database enforces it too).
+- New-case form autosaves a draft while you type.
+- `eas.json`, `docs/RELEASE.md` (APK, store checklist) and `docs/PRIVACY_TEMPLATE.md`.
+
 Notes:
 - Letters are drafts, not legal advice. Always check them before sending.
 - Reminders are local notifications. They work in Expo Go and in builds; push notifications from a server are not included.

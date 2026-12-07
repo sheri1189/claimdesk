@@ -1,7 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
+import { sharePdfFromHtml } from '../../lib/sharePdf';
 import { useEffect, useState } from 'react';
 import { Alert, Share, View } from 'react-native';
 import { Button, Card, ErrorBox, Field, Loading, Notice, Screen } from '../../components/ui';
@@ -61,9 +60,7 @@ export default function LetterScreen() {
   async function pdf() {
     setBusy('pdf');
     try {
-      const { uri } = await Print.printToFileAsync({ html: letterHtml(subject, body, organization?.name ?? '') });
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: subject, UTI: 'com.adobe.pdf' });
-      else Alert.alert('PDF ready', uri);
+      await sharePdfFromHtml(letterHtml(subject, body, organization?.name ?? ''), subject, subject);
     } catch (e) {
       Alert.alert('PDF failed', e instanceof Error ? e.message : '');
     } finally {

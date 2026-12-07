@@ -8,7 +8,9 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.claimdesk.mobile"
+      "bundleIdentifier": "com.claimdesk.mobile",
+      "buildNumber": "1",
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +20,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.claimdesk.mobile"
+      "package": "com.claimdesk.mobile",
+      "versionCode": 1
     },
     "web": {
       "favicon": "./assets/favicon.png"

@@ -3,6 +3,10 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { sharePdfFromHtml } from '../../lib/sharePdf';
+import { ChasePlan } from '../../components/case/ChasePlan';
+import { claimPackHtml } from '../../lib/pack';
+import { myRole, type Role } from '../../lib/workflow';
 import { Checklist } from '../../components/case/Checklist';
 import { FollowUp } from '../../components/case/FollowUp';
 import { Letters } from '../../components/case/Letters';
@@ -32,6 +36,25 @@ export default function CaseDetail() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [letters, setLetters] = useState<Letter[]>([]);
   const [workflowMissing, setWorkflowMissing] = useState(false);
+  const [role, setRole] = useState<Role | null>(null);
+  const [packing, setPacking] = useState(false);
+
+  useEffect(() => {
+    if (organization) myRole(organization.id).then(setRole);
+  }, [organization]);
+
+  async function buildPack() {
+    if (!item) return;
+    setPacking(true);
+    try {
+      const html = claimPackHtml({ item, org: organization, sdrRate: organization?.sdr_rate ?? null, evidence, payments, letters, activity });
+      await sharePdfFromHtml(html, `Claim-pack-${item.reference}`, `Claim pack ${item.reference}`);
+    } catch (e) {
+      Alert.alert('Could not build the pack', e instanceof Error ? e.message : '');
+    } finally {
+      setPacking(false);
+    }
+  }
   const [evidence, setEvidence] = useState<Evidence[]>([]);
   const [uploading, setUploading] = useState(false);
   const [viewer, setViewer] = useState<Evidence | null>(null);
@@ -223,6 +246,11 @@ export default function CaseDetail() {
         })}
       </ScrollView>
 
+      {/* Suggested next step */}
+      <View style={{ marginTop: space.lg }}>
+        <ChasePlan item={item} letters={letters} onChange={reloadAll} />
+      </View>
+
       {/* Evidence */}
       <SectionHeader title="Photo evidence" />
       <Card>
@@ -306,7 +334,10 @@ export default function CaseDetail() {
       ) : null}
 
       <Button title="Edit case" variant="outline" icon="create-outline" onPress={() => router.push({ pathname: '/case/edit/[id]', params: { id: item.id } })} style={{ marginTop: space.lg }} />
-      <Button title="Delete case" variant="danger" icon="trash-outline" onPress={confirmDelete} style={{ marginTop: space.sm }} />
+      <Button title="Claim pack (PDF)" icon="albums-outline" onPress={buildPack} loading={packing} style={{ marginTop: space.sm }} />
+      {role === 'owner' || role === 'admin' ? (
+        <Button title="Delete case" variant="danger" icon="trash-outline" onPress={confirmDelete} style={{ marginTop: space.sm }} />
+      ) : null}
 
       {/* Full-screen photo viewer */}
       <Modal visible={!!viewer} transparent animationType="fade" onRequestClose={() => setViewer(null)}>

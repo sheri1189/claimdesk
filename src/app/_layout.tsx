@@ -34,6 +34,8 @@ function RootNavigator() {
         <Stack.Screen name="case/[id]" options={{ title: 'Case' }} />
         <Stack.Screen name="case/edit/[id]" options={{ title: 'Edit case', presentation: 'modal' }} />
         <Stack.Screen name="case/letter" options={{ title: 'Letter' }} />
+        <Stack.Screen name="case/intake" options={{ title: 'Create from email', presentation: 'modal' }} />
+        <Stack.Screen name="carriers" options={{ title: 'Carrier scorecard' }} />
         <Stack.Screen name="ledger" options={{ title: 'Recovery ledger' }} />
         <Stack.Screen name="team" options={{ title: 'Team' }} />
       </Stack.Protected>

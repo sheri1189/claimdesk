@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ImagePickerAsset } from 'expo-image-picker';
-import { useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, Image, Pressable, Text, View } from 'react-native';
 import { pickPhoto } from '../lib/evidence';
+import type { IntakeResult } from '../lib/intake';
 import type { ClaimCase } from '../lib/types';
 import { calculateClaim, type ClaimInput } from '../rules';
 import { space, useTheme } from '../theme';
@@ -28,9 +30,11 @@ function defaultRef() {
 }
 
 const MAX_PHOTOS = 8;
+const DRAFT_KEY = 'claimdesk.draft.newcase';
 
 export function CaseForm(props: {
   initial?: ClaimCase | null;
+  prefill?: IntakeResult | null;
   currency: string;
   sdrRate: number | null;
   submitLabel: string;
@@ -40,17 +44,58 @@ export function CaseForm(props: {
 }) {
   const { c } = useTheme();
   const init = props.initial;
+  const pre = props.prefill;
   const [reference, setReference] = useState(init?.reference ?? defaultRef());
-  const [title, setTitle] = useState(init?.title ?? '');
-  const [customer, setCustomer] = useState(init?.customer_name ?? '');
-  const [carrier, setCarrier] = useState(init?.carrier_name ?? '');
-  const [transportDoc, setTransportDoc] = useState(init?.transport_doc ?? '');
-  const [claimed, setClaimed] = useState(init?.claimed_amount != null ? String(init.claimed_amount) : '');
-  const [notes, setNotes] = useState(init?.notes ?? '');
-  const [form, setForm] = useState<ClaimFormState>(init ? caseToForm(init) : emptyClaimForm);
+  const [title, setTitle] = useState(init?.title ?? pre?.title ?? '');
+  const [customer, setCustomer] = useState(init?.customer_name ?? pre?.customer_name ?? '');
+  const [carrier, setCarrier] = useState(init?.carrier_name ?? pre?.carrier_name ?? '');
+  const [transportDoc, setTransportDoc] = useState(init?.transport_doc ?? pre?.transport_doc ?? '');
+  const [claimed, setClaimed] = useState(init?.claimed_amount != null ? String(init.claimed_amount) : pre?.claimed_amount != null ? String(pre.claimed_amount) : '');
+  const [notes, setNotes] = useState(init?.notes ?? pre?.notes ?? '');
+  const [form, setForm] = useState<ClaimFormState>(
+    init
+      ? caseToForm(init)
+      : {
+          ...emptyClaimForm,
+          convention: pre?.convention ?? emptyClaimForm.convention,
+          claimType: pre?.claim_type ?? emptyClaimForm.claimType,
+          deliveryDate: pre?.delivery_date ?? '',
+          weightKg: pre?.weight_kg != null ? String(pre.weight_kg) : '',
+          packages: pre?.packages != null ? String(pre.packages) : '',
+          cargoValue: pre?.cargo_value != null ? String(pre.cargo_value) : '',
+        },
+  );
   const [photos, setPhotos] = useState<ImagePickerAsset[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Draft autosave for brand-new cases typed by hand, so a dropped call or app switch loses nothing.
+  const useDraft = !init && !pre;
+  const [draftReady, setDraftReady] = useState(!useDraft);
+  useEffect(() => {
+    if (!useDraft) return;
+    AsyncStorage.getItem(DRAFT_KEY)
+      .then((raw) => {
+        if (!raw) return;
+        const d = JSON.parse(raw) as { title?: string; customer?: string; carrier?: string; transportDoc?: string; claimed?: string; notes?: string; form?: ClaimFormState };
+        if (d.title) setTitle(d.title);
+        if (d.customer) setCustomer(d.customer);
+        if (d.carrier) setCarrier(d.carrier);
+        if (d.transportDoc) setTransportDoc(d.transportDoc);
+        if (d.claimed) setClaimed(d.claimed);
+        if (d.notes) setNotes(d.notes);
+        if (d.form) setForm({ ...emptyClaimForm, ...d.form });
+      })
+      .catch(() => {})
+      .finally(() => setDraftReady(true));
+  }, [useDraft]);
+  useEffect(() => {
+    if (!useDraft || !draftReady) return;
+    const t = setTimeout(() => {
+      AsyncStorage.setItem(DRAFT_KEY, JSON.stringify({ title, customer, carrier, transportDoc, claimed, notes, form })).catch(() => {});
+    }, 600);
+    return () => clearTimeout(t);
+  }, [useDraft, draftReady, title, customer, carrier, transportDoc, claimed, notes, form]);
 
   const input = useMemo(() => formToInput(form, props.sdrRate, props.currency), [form, props.sdrRate, props.currency]);
   const result = useMemo(() => calculateClaim(input), [input]);
@@ -76,6 +121,7 @@ export function CaseForm(props: {
         { reference, title, customer_name: customer, carrier_name: carrier, transport_doc: transportDoc, claimed_amount: parseNum(claimed) ?? null, notes, input },
         photos,
       );
+      if (useDraft) AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save the case');
     } finally {
@@ -86,6 +132,11 @@ export function CaseForm(props: {
   return (
     <Screen edges={['bottom']}>
       <ErrorBox message={error} />
+      {pre ? (
+        <Notice tone="info">
+          {pre.source === 'ai' ? 'Filled by AI from your text.' : 'Filled from your text by simple matching.'} Check every field. Anything not found is left empty.
+        </Notice>
+      ) : null}
 
       <SectionHeader title="Case details" />
       <Card>

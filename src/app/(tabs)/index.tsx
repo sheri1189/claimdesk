@@ -78,6 +78,7 @@ export default function Overview() {
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: space.md }}>
         {[
           { icon: 'add-circle-outline' as const, label: 'New case', go: () => router.push('/case/new') },
+          { icon: 'sparkles-outline' as const, label: 'From email', go: () => router.push('/case/intake') },
           { icon: 'wallet-outline' as const, label: 'Ledger', go: () => router.push('/ledger') },
           { icon: 'people-outline' as const, label: 'Team', go: () => router.push('/team') },
         ].map((q) => (

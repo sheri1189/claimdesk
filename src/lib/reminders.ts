@@ -21,17 +21,32 @@ export async function setRemindersEnabled(on: boolean) {
   if (!on) await Notifications.cancelAllScheduledNotificationsAsync();
 }
 
-export async function ensurePermission(): Promise<boolean> {
-  if (Platform.OS === 'android') {
+let channelOk = false;
+
+/** Android channel. Never fatal: some environments (e.g. Expo Go) reject it, and the default channel still works. */
+async function ensureChannel() {
+  if (Platform.OS !== 'android' || channelOk) return;
+  try {
     await Notifications.setNotificationChannelAsync('deadlines', {
       name: 'Claim deadlines',
       importance: Notifications.AndroidImportance.HIGH,
     });
+    channelOk = true;
+  } catch {
+    channelOk = false;
   }
-  const current = await Notifications.getPermissionsAsync();
-  if (current.granted) return true;
-  const req = await Notifications.requestPermissionsAsync();
-  return req.granted;
+}
+
+export async function ensurePermission(): Promise<boolean> {
+  try {
+    await ensureChannel();
+    const current = await Notifications.getPermissionsAsync();
+    if (current.granted) return true;
+    const req = await Notifications.requestPermissionsAsync();
+    return req.granted;
+  } catch {
+    return false;
+  }
 }
 
 /** 9:00 local time on the given ISO date. */
@@ -77,10 +92,12 @@ export async function syncReminders(cases: ClaimCase[]) {
     for (const it of items.slice(0, MAX)) {
       await Notifications.scheduleNotificationAsync({
         content: { title: it.title, body: it.body, data: { caseId: it.caseId } },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: it.when, channelId: 'deadlines' },
+        trigger: channelOk
+          ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date: it.when, channelId: 'deadlines' }
+          : { type: Notifications.SchedulableTriggerInputTypes.DATE, date: it.when },
       });
     }
-  } catch (e) {
-    console.warn('[reminders] sync failed', e);
+  } catch {
+    // Reminders are a convenience. Never let them break the app or spam the console.
   }
 }

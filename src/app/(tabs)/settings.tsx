@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, Share, Text, View } from 'react-native';
+import { casesCsv } from '../../lib/csv';
 import { Avatar, Button, Card, Field, Header, Row, Screen, SectionHeader, ToggleRow } from '../../components/ui';
 import { listCases } from '../../lib/cases';
 import { ensurePermission, remindersEnabled, setRemindersEnabled, syncReminders } from '../../lib/reminders';
@@ -28,6 +29,17 @@ export default function SettingsScreen() {
   useEffect(() => {
     remindersEnabled().then(setReminders);
   }, []);
+
+  async function exportCsv() {
+    if (!organization) return;
+    try {
+      const rows = await listCases(organization.id);
+      if (!rows.length) return Alert.alert('Nothing to export', 'Create a case first.');
+      await Share.share({ title: 'ClaimDesk cases.csv', message: casesCsv(rows) });
+    } catch (e) {
+      Alert.alert('Export failed', e instanceof Error ? e.message : '');
+    }
+  }
 
   async function toggleReminders(on: boolean) {
     if (on && !(await ensurePermission())) {
@@ -115,7 +127,9 @@ export default function SettingsScreen() {
       <SectionHeader title="Workflow" />
       <Card style={{ paddingVertical: space.sm }}>
         <Pressable onPress={() => router.push('/team')}><Row icon="people-outline" label="Team & invites" value={<Ionicons name="chevron-forward" size={18} color={c.faint} />} /></Pressable>
-        <Pressable onPress={() => router.push('/ledger')}><Row icon="wallet-outline" label="Recovery ledger" value={<Ionicons name="chevron-forward" size={18} color={c.faint} />} last /></Pressable>
+        <Pressable onPress={() => router.push('/ledger')}><Row icon="wallet-outline" label="Recovery ledger" value={<Ionicons name="chevron-forward" size={18} color={c.faint} />} /></Pressable>
+        <Pressable onPress={() => router.push('/carriers')}><Row icon="stats-chart-outline" label="Carrier scorecard" value={<Ionicons name="chevron-forward" size={18} color={c.faint} />} /></Pressable>
+        <Pressable onPress={exportCsv}><Row icon="download-outline" label="Export cases (CSV)" value={<Ionicons name="share-outline" size={18} color={c.faint} />} last /></Pressable>
       </Card>
       <Card>
         <ToggleRow icon="notifications-outline" label="Deadline reminders" hint="9:00 reminders before notice deadlines, time bars and follow-ups. Stored on this phone." value={reminders} onChange={toggleReminders} />
